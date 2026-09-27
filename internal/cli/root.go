@@ -64,7 +64,7 @@ func NewRoot() *cobra.Command {
 	root.Flags().BoolVarP(&print_, "print", "p", false, "print the sandbox name and exit")
 	root.MarkFlagsMutuallyExclusive("create", "print")
 
-	root.AddCommand(newHardenCmd(), &cobra.Command{
+	root.AddCommand(newHardenCmd(), newLsCmd(), newRmCmd(), &cobra.Command{
 		Use:   "profiles",
 		Short: "List profiles",
 		Args:  cobra.NoArgs,
@@ -157,6 +157,9 @@ func run(spec sandbox.Spec, m mode, agent []string) error {
 	if err := sbx(createArgs(assets, name, spec)...); err != nil {
 		_ = exec.Command("sbx", "secret", "rm", "github", "--sandbox", name, "--force").Run()
 		return err
+	}
+	if err := saveRecord(dir, newRecord(name, spec)); err != nil {
+		fmt.Fprintf(os.Stderr, "agentsbx: save record: %v\n", err)
 	}
 	if m == modeCreate {
 		return nil

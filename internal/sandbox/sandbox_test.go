@@ -46,3 +46,15 @@ func TestNameInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestParseName(t *testing.T) {
+	r, ok := ParseName("example-corp-claude-some-repo")
+	if !ok || r.Profile != "example-corp" || r.Agent != "claude" || r.Repo != "some-repo" {
+		t.Errorf("got %+v, %v", r, ok)
+	}
+	for _, name := range []string{"claude-myproject", "example-corp-claude-", "work-codex-x"} {
+		if r, ok := ParseName(name); ok {
+			t.Errorf("%s: got %+v", name, r)
+		}
+	}
+}

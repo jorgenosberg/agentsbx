@@ -8,6 +8,7 @@ Docker Sandboxes setup for running Claude Code and Codex against work and person
 - `kits/example-corp`, `kits/personal`: v3 mixins with agent instructions and network deny rules.
 - `profiles/<profile>.env`: git identity and gh settings.
 - `~/.agentsbx/profiles/<profile>.token-cmd`: host command that prints the GitHub token. `{repo}` is replaced with the repo name.
+- `~/.agentsbx/sandboxes/<name>.json`: the profile, agent, repo, workspace, and branch each sandbox was created with. sbx doesn't keep the repo, and the name can't be split back into repo and workspace.
 - `cmd/agentsbx`, `internal/`: the Go CLI. It sets a sandbox-scoped GitHub secret, creates the sandbox, and attaches.
 - `agentsbx mcp-none`: MCP server with no tools, the static set for personal sandboxes.
 - `agentsbx harden`: one-time host settings (deny-all policy, no SSH agent forwarding, no shared skills).
@@ -37,7 +38,9 @@ agentsbx -b feat/new-parser example-corp claude example-corp/some-repo    # seco
 
 Sandboxes are named `<profile>-<agent>-<repo>`, plus `-<workspace>` when `-w` or `-b` is given (the workspace defaults to the branch name). Each workspace is a separate sandbox with its own clone. `-b` checks out the branch after cloning, creating it from the default branch if origin doesn't have it. The first run creates the sandbox, later runs reattach. The agent pushes branches to `origin` itself.
 
-`-c` creates the sandbox without attaching, `-p` prints the sandbox name, and `agentsbx profiles` lists the profiles. agentctl uses all three.
+`agentsbx ls` lists sandboxes with their profile, repo, branch, and status (`--json` for scripts). Sandboxes created before records existed get profile and agent from the name, and the rest of the name as repo. `agentsbx rm NAME` removes a sandbox (sbx also deletes its scoped secret) and its record.
+
+`-c` creates the sandbox without attaching, `-p` prints the sandbox name, and `agentsbx profiles` lists the profiles. agentctl uses these plus `ls --json` and `rm -f`.
 
 ## MCP
 

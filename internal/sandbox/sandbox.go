@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Workloads maps each agent to its pinned sbx kit image.
@@ -103,4 +104,32 @@ func Slugify(s string) string {
 		}
 	}
 	return strings.Trim(b.String(), "-")
+}
+
+// Record is what agentsbx stores about a sandbox it created.
+type Record struct {
+	Name      string    `json:"name"`
+	Profile   string    `json:"profile"`
+	Agent     string    `json:"agent"`
+	Repo      string    `json:"repo"`
+	Workspace string    `json:"workspace,omitempty"`
+	Branch    string    `json:"branch,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ParseName recovers profile and agent from a name with no record. The rest
+// is the repo slug and workspace, which can't be told apart, so it goes in Repo.
+func ParseName(name string) (Record, bool) {
+	for _, p := range Profiles() {
+		rest, ok := strings.CutPrefix(name, p+"-")
+		if !ok {
+			continue
+		}
+		for a := range Workloads {
+			if repo, ok := strings.CutPrefix(rest, a+"-"); ok && repo != "" {
+				return Record{Name: name, Profile: p, Agent: a, Repo: repo}, true
+			}
+		}
+	}
+	return Record{}, false
 }
