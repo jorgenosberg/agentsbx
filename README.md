@@ -1,0 +1,56 @@
+# agentsbx
+
+Docker Sandboxes setup for running Claude Code and Codex against work and personal projects. Each sandbox gets one GitHub repo, cloned into its own filesystem, and can't write anywhere else.
+
+## Layout
+
+- `kits/repo`: v3 mixin that clones `owner/repo` at create and limits git and API traffic to that repo.
+- `kits/example-corp`, `kits/personal`: v3 mixins with agent instructions and network deny rules.
+- `profiles/<profile>.env`: git identity and gh settings.
+- `profiles/<profile>.token-cmd` (gitignored): host command that prints the GitHub token. `{repo}` is replaced with the repo name.
+- `mcp/none.sh`: MCP server with no tools, the static set for personal sandboxes.
+- `bin/agentsbx`: sets a sandbox-scoped GitHub secret, creates the sandbox, and attaches.
+- `host-hardening.sh`: one-time host settings (deny-all policy, no SSH agent forwarding, no shared skills).
+
+## Setup
+
+```sh
+./host-hardening.sh
+sbx mcp add example-corp-mcp --url https://mcp.example.com/mcp    # Google sign-in in the browser
+sbx mcp add none --command "$PWD/mcp/none.sh"
+echo 'op read "op://<vault>/gh-pat-{repo}/password"' > profiles/example-corp.token-cmd
+echo 'op read "op://<vault>/gh-pat-{repo}/password"' > profiles/personal.token-cmd
+```
+
+## Use
+
+```sh
+agentsbx example-corp claude example-corp/some-repo
+agentsbx personal codex jorgenosberg/some-project
+agentsbx example-corp claude example-corp/some-repo -- --continue
+```
+
+Sandboxes are named `<profile>-<agent>-<repo>`. The first run creates the sandbox, later runs reattach. The agent pushes branches to `origin` itself.
+
+## MCP
+
+Every sandbox is created with a static MCP set: `example-corp-mcp` for Example Corp, `none` for personal. The Example Corp MCP server handles reads across all `example-corp/*` repos plus docs and GCP state. It runs every tool read-only, but its GCP tools use your own IAM, so the agent can read whatever logs and metrics you can.
+
+The static set matters because MCP traffic bypasses the network policy: the gateway runs on the host and connects to servers from there. A sandbox with an empty static set falls back to dynamic mode, where the agent can find and attach any server registered with `sbx mcp add`. With a static set, direct calls, `mcp-exec`, and `code-mode` all refuse tools from servers outside it (tested with sbx v0.45.1).
+
+## Where the single-repo limit is enforced
+
+- **GitHub token.** Use a fine-grained PAT that only covers the one repo. This is the limit that holds regardless of agent.
+- **Network rules** in `kits/repo` bound github.com to that repo's git paths and api.github.com to calls on it. This holds for the Claude workload. The Codex workload allows github.com and api.github.com unbounded, and kit allow rules add up, so with Codex only the token limits scope.
+- **GraphQL** (`POST /graphql`, used by `gh pr`, `gh issue`, `gh repo`) can't be path-scoped, so only the token limits it. For Example Corp, give the PAT no pull request write permission; the REST PR deny in `kits/example-corp` doesn't cover GraphQL.
+- **Pushing to main** can't be blocked by the proxy (branch names are in the request body). Use branch protection.
+
+`gh` 2.100.0 ships in both workload images. It reads the proxy placeholder from `GH_TOKEN` and targets the repo through `GH_REPO`.
+
+## Expanding access
+
+1. Run a task and watch `sbx policy log` for blocked hosts.
+2. Try a host for one sandbox: `sbx policy allow network --sandbox <name> <host>`.
+3. Once it's clearly needed, add it to the profile kit's `runtime.allow` and recreate the sandbox (`sbx rm <name>`, then `agentsbx ...`).
+
+Inspect what a sandbox actually gets with `sbx policy ls <name> --wide`.

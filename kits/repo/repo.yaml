@@ -1,0 +1,94 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Single repo
+description: Clones one GitHub repo into the sandbox and limits git and API access to that repo.
+version: "0.1.0"
+
+args:
+  repo:
+    required: true
+    pattern: '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+    description: GitHub repo as owner/name
+    env: SBX_REPO
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      install:
+        allow:
+          - hosts: [github.com]
+            methods: [GET, POST]
+            paths:
+              - /${{ kit.args.repo }}.git/info/refs
+              - /${{ kit.args.repo }}.git/git-upload-pack
+      runtime:
+        allow:
+          - hosts: [github.com]
+            methods: [GET, POST]
+            paths:
+              - /${{ kit.args.repo }}.git/info/refs
+              - /${{ kit.args.repo }}.git/git-upload-pack
+              - /${{ kit.args.repo }}.git/git-receive-pack
+          - hosts: [api.github.com]
+            methods: [GET, HEAD, POST, PATCH, PUT]
+            paths:
+              - /repos/${{ kit.args.repo }}
+              - /repos/${{ kit.args.repo }}/**
+          # gh uses GraphQL for pr, issue, and repo commands. Not path-scoped to the repo,
+          # so the token's own repo and permission scope is what limits it.
+          - hosts: [api.github.com]
+            methods: [POST]
+            paths: [/graphql]
+
+  # Git smart HTTP rejects Bearer (401); it needs Basic.
+  - type: com.docker.sandbox/credential@1
+    description: GitHub token for the install-time clone
+    optional: true
+    config:
+      service: github
+      phase: install
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: github.com, scheme: basic, username: x-access-token}
+
+  - type: com.docker.sandbox/credential@1
+    description: GitHub token for fetch, push, and read-only API calls on this repo
+    optional: true
+    config:
+      service: github
+      phase: runtime
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: github.com, scheme: basic, username: x-access-token}
+          - {domain: api.github.com, header: Authorization, format: "Bearer %s"}
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        # Clone into the existing workspace dir; `git clone` refuses a non-empty target.
+        - command: |
+            set -e
+            ws="${WORKSPACE_DIR:-/home/agent/workspace}"
+            [ -d "$ws/.git" ] && exit 0
+            tmp="$(mktemp -d)"
+            git clone "https://github.com/$SBX_REPO.git" "$tmp/repo"
+            mkdir -p "$ws"
+            cp -a "$tmp/repo/." "$ws/"
+            rm -rf "$tmp"
+          user: agent
+          env: [SBX_REPO, WORKSPACE_DIR]
+          description: Clone the repo into the workspace
+
+  - type: com.docker.sandbox/agent-context@1
+    config:
+      content: |
+        The workspace is a clone of github.com/${{ kit.args.repo }}. It is the only repo this sandbox can reach.
+        - Work on branches and push them to `origin`. Worktrees are fine; keep them inside the sandbox.
+        - Git over HTTPS and `gh` are authenticated by the proxy. `GH_TOKEN` is a placeholder; don't print it, configure credentials, or run `gh auth login`.
+        - Use `gh` for GitHub work (`gh run list`, `gh run view`, `gh issue view`, `gh api repos/${{ kit.args.repo }}/...`). `GH_REPO` is set to this repo.
+        - API calls outside /repos/${{ kit.args.repo }} and /graphql are blocked, so `gh auth status` and `/user` calls fail. That is expected.

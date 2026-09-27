@@ -1,0 +1,33 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Example Corp profile
+description: Example Corp agent instructions, GitHub guardrails, and read-only npm registry access.
+version: "0.1.0"
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      runtime:
+        # Add allow entries here once `sbx policy log` shows what real work needs.
+        allow:
+          # Read-only: package downloads work, publish and login (PUT) don't.
+          - hosts: [registry.npmjs.org]
+            methods: [GET, HEAD]
+            paths: [/**]
+        deny:
+          # Example Corp PRs are handled by hand. Holds even if a GitHub token is added later.
+          - hosts: [api.github.com]
+            methods: [POST, PATCH, PUT, DELETE]
+            paths: [/repos/example-corp/*/pulls, /repos/example-corp/*/pulls/**]
+          - hosts: [api.github.com]
+            methods: [DELETE]
+            paths: [/repos/**]
+          # Merging a PR needs only Contents write, and GraphQL can merge. PR and issue reads go through example-corp-mcp.
+          - hosts: [api.github.com]
+            methods: [POST]
+            paths: [/graphql]
+
+  - type: com.docker.sandbox/agent-context@1
+    config:
+      contentFile: ./example-corp-context.md

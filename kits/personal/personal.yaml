@@ -1,0 +1,20 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Personal profile
+description: Personal agent instructions and GitHub guardrails. Grants no network access on its own.
+version: "0.1.0"
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@2
+    config:
+      runtime:
+        # Add allow entries here once `sbx policy log` shows what real work needs.
+        deny:
+          - hosts: [api.github.com]
+            methods: [DELETE]
+            paths: [/repos/**]
+
+  - type: com.docker.sandbox/agent-context@1
+    config:
+      contentFile: ./personal-context.md
