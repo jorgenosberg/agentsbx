@@ -7,19 +7,23 @@ Docker Sandboxes setup for running Claude Code and Codex against work and person
 - `kits/repo`: v3 mixin that clones `owner/repo` at create and limits git and API traffic to that repo.
 - `kits/example-corp`, `kits/personal`: v3 mixins with agent instructions and network deny rules.
 - `profiles/<profile>.env`: git identity and gh settings.
-- `profiles/<profile>.token-cmd` (gitignored): host command that prints the GitHub token. `{repo}` is replaced with the repo name.
-- `mcp/none.sh`: MCP server with no tools, the static set for personal sandboxes.
-- `bin/agentsbx`: sets a sandbox-scoped GitHub secret, creates the sandbox, and attaches.
-- `host-hardening.sh`: one-time host settings (deny-all policy, no SSH agent forwarding, no shared skills).
+- `~/.agentsbx/profiles/<profile>.token-cmd`: host command that prints the GitHub token. `{repo}` is replaced with the repo name.
+- `cmd/agentsbx`, `internal/`: the Go CLI. It sets a sandbox-scoped GitHub secret, creates the sandbox, and attaches.
+- `agentsbx mcp-none`: MCP server with no tools, the static set for personal sandboxes.
+- `agentsbx harden`: one-time host settings (deny-all policy, no SSH agent forwarding, no shared skills).
+
+The kits and profile env files are embedded in the binary. On create, agentsbx writes them to `~/.agentsbx/assets` and points sbx there, so edits to them need a rebuild. `AGENTSBX_HOME` replaces `$HOME` for all of this.
 
 ## Setup
 
 ```sh
-./host-hardening.sh
+make install    # to $(go env GOPATH)/bin
+agentsbx harden
 sbx mcp add example-corp-mcp --url https://mcp.example.com/mcp    # Google sign-in in the browser
-sbx mcp add none --command "$PWD/mcp/none.sh"
-echo 'op read "op://<vault>/gh-pat-{repo}/password"' > profiles/example-corp.token-cmd
-echo 'op read "op://<vault>/gh-pat-{repo}/password"' > profiles/personal.token-cmd
+sbx mcp add none --command "$(go env GOPATH)/bin/agentsbx" --args mcp-none
+mkdir -p ~/.agentsbx/profiles
+echo 'op read "op://<vault>/gh-pat-{repo}/password"' > ~/.agentsbx/profiles/example-corp.token-cmd
+echo 'op read "op://<vault>/gh-pat-{repo}/password"' > ~/.agentsbx/profiles/personal.token-cmd
 ```
 
 ## Use
@@ -33,7 +37,7 @@ agentsbx -b feat/new-parser example-corp claude example-corp/some-repo    # seco
 
 Sandboxes are named `<profile>-<agent>-<repo>`, plus `-<workspace>` when `-w` or `-b` is given (the workspace defaults to the branch name). Each workspace is a separate sandbox with its own clone. `-b` checks out the branch after cloning, creating it from the default branch if origin doesn't have it. The first run creates the sandbox, later runs reattach. The agent pushes branches to `origin` itself.
 
-`-c` creates the sandbox without attaching and `-p` prints the sandbox name. agentctl uses both.
+`-c` creates the sandbox without attaching, `-p` prints the sandbox name, and `agentsbx profiles` lists the profiles. agentctl uses all three.
 
 ## MCP
 
