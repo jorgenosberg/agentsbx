@@ -11,6 +11,11 @@ args:
     pattern: '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
     description: GitHub repo as owner/name
     env: SBX_REPO
+  branch:
+    default: ""
+    pattern: '^([A-Za-z0-9_][A-Za-z0-9._/-]*)?$'
+    description: Branch to check out after cloning, created from the default branch if it doesn't exist on origin
+    env: SBX_BRANCH
 
 capabilities:
   - type: com.docker.sandbox/network-policy@2
@@ -80,9 +85,12 @@ capabilities:
             mkdir -p "$ws"
             cp -a "$tmp/repo/." "$ws/"
             rm -rf "$tmp"
+            if [ -n "$SBX_BRANCH" ]; then
+              git -C "$ws" switch "$SBX_BRANCH" 2>/dev/null || git -C "$ws" switch -c "$SBX_BRANCH"
+            fi
           user: agent
-          env: [SBX_REPO, WORKSPACE_DIR]
-          description: Clone the repo into the workspace
+          env: [SBX_REPO, SBX_BRANCH, WORKSPACE_DIR]
+          description: Clone the repo into the workspace and check out the branch
 
   - type: com.docker.sandbox/agent-context@1
     config:

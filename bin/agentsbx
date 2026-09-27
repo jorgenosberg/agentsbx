@@ -1,13 +1,29 @@
 #!/usr/bin/env bash
-# Usage: agentsbx <example-corp|personal> <claude|codex> <owner/repo> [-- agent args]
+# Usage: agentsbx [-w workspace] [-b branch] [-c | -p] <example-corp|personal> <claude|codex> <owner/repo> [-- agent args]
+#   -w  workspace name, for more than one sandbox per repo (defaults to the branch name)
+#   -b  branch to create or check out after cloning
+#   -c  create the sandbox but don't attach
+#   -p  print the sandbox name and exit
 # Reattaches if the sandbox exists. Otherwise needs profiles/<profile>.token-cmd:
 # one host command that prints a GitHub token, with {repo} replaced by the repo name.
 set -euo pipefail
 
 die() { echo "agentsbx: $*" >&2; exit 1; }
-usage="usage: agentsbx <example-corp|personal> <claude|codex> <owner/repo> [-- agent args]"
+usage="usage: agentsbx [-w workspace] [-b branch] [-c | -p] <example-corp|personal> <claude|codex> <owner/repo> [-- agent args]"
+slugify() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//'; }
 
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+workspace="" branch="" mode=attach
+while getopts ":w:b:cp" opt; do
+  case "$opt" in
+    w) workspace="$OPTARG" ;;
+    b) branch="$OPTARG" ;;
+    c) mode=create ;;
+    p) mode=name ;;
+    *) die "$usage" ;;
+  esac
+done
+shift $((OPTIND - 1))
 [[ $# -ge 3 ]] || die "$usage"
 profile="$1" agent="$2" repo="$3"
 shift 3
@@ -28,10 +44,23 @@ esac
 
 [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "repo must be owner/name"
 repo_name="${repo#*/}"
-slug="$(printf '%s' "$repo_name" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/-*$//')"
-name="$profile-$agent-$slug"
+[[ -z $branch || $branch =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*$ ]] || die "invalid branch name: $branch"
+[[ -n $workspace ]] || workspace="$branch"
+name="$profile-$agent-$(slugify "$repo_name")"
+if [[ -n $workspace ]]; then
+  ws_slug="$(slugify "$workspace")"
+  [[ -n $ws_slug ]] || die "invalid workspace name: $workspace"
+  name="$name-$ws_slug"
+fi
+
+if [[ $mode == name ]]; then
+  echo "$name"
+  exit 0
+fi
 
 if sbx inspect "$name" >/dev/null 2>&1; then
+  [[ -z $branch ]] || echo "agentsbx: $name exists, ignoring -b" >&2
+  [[ $mode == create ]] && exit 0
   exec sbx run --name "$name" "$@"
 fi
 
@@ -48,10 +77,11 @@ sbx secret set github --sandbox "$name" --command "$token_cmd"
 trap 'sbx secret rm github --sandbox "$name" --force >/dev/null 2>&1' ERR
 
 sbx create --name "$name" \
-  --kit "$root/kits/$profile" --kit "$root/kits/repo" --kit-arg repo="$repo" \
+  --kit "$root/kits/$profile" --kit "$root/kits/repo" --kit-arg repo="$repo" --kit-arg branch="$branch" \
   --env-file "$root/profiles/$profile.env" -e GH_REPO="$repo" \
   --skills off --cpus 4 --memory 8g \
   --static-mcp "$mcp_server" "$workload"
 
 trap - ERR
+[[ $mode == create ]] && exit 0
 exec sbx run --name "$name" "$@"

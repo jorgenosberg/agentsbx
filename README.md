@@ -28,9 +28,12 @@ echo 'op read "op://<vault>/gh-pat-{repo}/password"' > profiles/personal.token-c
 agentsbx example-corp claude example-corp/some-repo
 agentsbx personal codex jorgenosberg/some-project
 agentsbx example-corp claude example-corp/some-repo -- --continue
+agentsbx -b feat/new-parser example-corp claude example-corp/some-repo    # second sandbox on its own branch
 ```
 
-Sandboxes are named `<profile>-<agent>-<repo>`. The first run creates the sandbox, later runs reattach. The agent pushes branches to `origin` itself.
+Sandboxes are named `<profile>-<agent>-<repo>`, plus `-<workspace>` when `-w` or `-b` is given (the workspace defaults to the branch name). Each workspace is a separate sandbox with its own clone. `-b` checks out the branch after cloning, creating it from the default branch if origin doesn't have it. The first run creates the sandbox, later runs reattach. The agent pushes branches to `origin` itself.
+
+`-c` creates the sandbox without attaching and `-p` prints the sandbox name. agentctl uses both.
 
 ## MCP
 
