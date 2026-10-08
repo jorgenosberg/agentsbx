@@ -20,6 +20,7 @@ The kits and profile env files are embedded in the binary. On create, agentsbx w
 ```sh
 make install    # to $(go env GOPATH)/bin
 agentsbx harden
+sbx secret set openai --oauth    # ChatGPT sign-in for Codex; only sandboxes created after this get it
 sbx mcp add example-corp-mcp --url https://mcp.example.com/mcp    # Google sign-in in the browser
 sbx mcp add none --command "$(go env GOPATH)/bin/agentsbx" --args mcp-none
 mkdir -p ~/.agentsbx/profiles
