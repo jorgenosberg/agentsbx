@@ -1,4 +1,4 @@
-// Package agentsbx embeds the sandbox kits and profile env files, which sbx needs as files on disk.
+// Package agentsbx embeds the built-in sandbox kits, which sbx needs as files on disk.
 package agentsbx
 
 import (
@@ -8,11 +8,14 @@ import (
 	"path/filepath"
 )
 
-//go:embed kits profiles/*.env
+//go:embed kits
 var assets embed.FS
 
-// Extract writes the embedded kits/ and profiles/*.env under dst, overwriting what is there.
+// Extract replaces dst with the embedded kits/, so kits dropped from a newer build don't linger.
 func Extract(dst string) error {
+	if err := os.RemoveAll(dst); err != nil {
+		return err
+	}
 	return fs.WalkDir(assets, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

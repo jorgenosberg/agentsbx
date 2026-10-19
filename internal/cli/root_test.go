@@ -51,12 +51,13 @@ func TestRunArgs(t *testing.T) {
 }
 
 func TestCreateArgs(t *testing.T) {
-	got := createArgs("/r", "personal-codex-r", sandbox.Spec{Profile: "personal", Agent: "codex", Repo: "o/r"})
+	p := profile{Env: "/h/profiles/personal.env", Kit: "/r/kits/default", MCP: "none"}
+	got := createArgs("/r", p, "personal-codex-r", sandbox.Spec{Profile: "personal", Agent: "codex", Repo: "o/r"})
 	want := []string{
 		"create", "--name", "personal-codex-r",
-		"--kit", "/r/kits/personal", "--kit", "/r/kits/repo",
+		"--kit", "/r/kits/default", "--kit", "/r/kits/repo",
 		"--kit-arg", "repo=o/r", "--kit-arg", "branch=",
-		"--env-file", "/r/profiles/personal.env", "-e", "GH_REPO=o/r",
+		"--env-file", "/h/profiles/personal.env", "-e", "GH_REPO=o/r",
 		"--skills", "off", "--cpus", "4", "--memory", "8g",
 		"--static-mcp", "none", "docker.io/docker/sbx-kit-codex:0.157.0",
 	}

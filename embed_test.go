@@ -11,7 +11,7 @@ func TestExtract(t *testing.T) {
 	if err := Extract(dst); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"kits/repo/repo.yaml", "kits/example-corp/example-corp-context.md", "profiles/personal.env"} {
+	for _, f := range []string{"kits/repo/repo.yaml", "kits/default/default.yaml"} {
 		if _, err := os.Stat(filepath.Join(dst, f)); err != nil {
 			t.Error(err)
 		}

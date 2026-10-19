@@ -2,10 +2,9 @@
 package sandbox
 
 import (
+	"errors"
 	"fmt"
-	"maps"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 )
@@ -16,20 +15,10 @@ var Workloads = map[string]string{
 	"codex":  "docker.io/docker/sbx-kit-codex:0.157.0",
 }
 
-// MCPServers maps each profile to the server in its static MCP set.
-var MCPServers = map[string]string{
-	"example-corp":    "example-corp-mcp",
-	"personal": "none",
-}
-
-// Profiles lists the known profile names, sorted.
-func Profiles() []string {
-	return slices.Sorted(maps.Keys(MCPServers))
-}
-
 var (
-	repoRe   = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-	branchRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/-]*$`)
+	profileRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+	repoRe    = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+	branchRe  = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/-]*$`)
 )
 
 type Spec struct {
@@ -40,18 +29,24 @@ type Spec struct {
 	Branch    string
 }
 
-// ErrUsage marks a profile or agent that isn't known.
-var ErrUsage = fmt.Errorf("unknown profile or agent")
+// ErrUsage marks an agent that isn't known or a malformed profile name.
+var ErrUsage = errors.New("unknown agent or invalid profile name")
 
-// Validate checks s in the same order the shell script did.
+// ValidProfile reports whether p can be used as a profile name.
+func ValidProfile(p string) bool {
+	return profileRe.MatchString(p)
+}
+
+// Validate checks the fields of s. Whether the profile exists is up to the caller.
 func (s Spec) Validate() error {
 	if _, ok := Workloads[s.Agent]; !ok {
 		return ErrUsage
 	}
-	if _, ok := MCPServers[s.Profile]; !ok {
+	if !ValidProfile(s.Profile) {
 		return ErrUsage
 	}
-	if !repoRe.MatchString(s.Repo) {
+	owner, name, _ := strings.Cut(s.Repo, "/")
+	if !repoRe.MatchString(s.Repo) || Slugify(owner) == "" || Slugify(name) == "" {
 		return fmt.Errorf("repo must be owner/name")
 	}
 	if s.Branch != "" && !branchRe.MatchString(s.Branch) {
@@ -119,8 +114,8 @@ type Record struct {
 
 // ParseName recovers profile and agent from a name with no record. The rest
 // is the repo slug and workspace, which can't be told apart, so it goes in Repo.
-func ParseName(name string) (Record, bool) {
-	for _, p := range Profiles() {
+func ParseName(name string, profiles []string) (Record, bool) {
+	for _, p := range profiles {
 		rest, ok := strings.CutPrefix(name, p+"-")
 		if !ok {
 			continue

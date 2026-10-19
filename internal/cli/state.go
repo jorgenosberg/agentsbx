@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -26,10 +27,10 @@ func saveRecord(dir string, r sandbox.Record) error {
 		return err
 	}
 	p := recordPath(dir, r.Name)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(p, append(data, '\n'), 0o644)
+	return os.WriteFile(p, append(data, '\n'), 0o600)
 }
 
 func loadRecord(dir, name string) (sandbox.Record, bool) {
@@ -78,20 +79,20 @@ func listSandboxes() ([]sbxSandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sbx ls: %w: %s", err, bytes.TrimSpace(stderr.Bytes()))
 	}
-	// sbx may print "Starting sandboxd daemon..." before the JSON.
+	// sbx may print "Starting sandboxd daemon..." before the JSON and notices after it.
 	if i := bytes.IndexByte(out, '{'); i > 0 {
 		out = out[i:]
 	}
 	var resp struct {
 		Sandboxes []sbxSandbox `json:"sandboxes"`
 	}
-	if err := json.Unmarshal(out, &resp); err != nil {
+	if err := json.NewDecoder(bytes.NewReader(out)).Decode(&resp); err != nil {
 		return nil, fmt.Errorf("sbx ls: %w", err)
 	}
 	return resp.Sandboxes, nil
 }
 
-func entries(dir string, list []sbxSandbox) []Entry {
+func entries(dir string, profiles []string, list []sbxSandbox) []Entry {
 	out := make([]Entry, 0, len(list))
 	for _, s := range list {
 		e := Entry{
@@ -101,7 +102,7 @@ func entries(dir string, list []sbxSandbox) []Entry {
 		r, ok := loadRecord(dir, s.Name)
 		e.Managed = ok
 		if !ok {
-			r, ok = sandbox.ParseName(s.Name)
+			r, ok = sandbox.ParseName(s.Name, profiles)
 		}
 		if ok {
 			e.Profile, e.Agent, e.Repo, e.Workspace, e.Branch = r.Profile, r.Agent, r.Repo, r.Workspace, r.Branch
@@ -117,8 +118,7 @@ func newLsCmd() *cobra.Command {
 		Use:   "ls",
 		Short: "List sandboxes with the profile, repo, and branch they were created with",
 		Long: "List sandboxes with the profile, repo, and branch they were created with. " +
-			"For sandboxes created before agentsbx kept records, profile and agent come from the name " +
-			"and repo is the rest of the name.",
+			"For sandboxes without a record, profile and agent come from the name and repo is the rest of the name.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			dir, err := Dir()
@@ -129,7 +129,11 @@ func newLsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			es := entries(dir, list)
+			profiles, err := listProfiles(dir)
+			if err != nil {
+				return err
+			}
+			es := entries(dir, profiles, list)
 			if asJSON {
 				return json.NewEncoder(os.Stdout).Encode(map[string][]Entry{"sandboxes": es})
 			}
@@ -157,6 +161,11 @@ func newRmCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			for _, n := range names {
+				if !validName(n) {
+					return fmt.Errorf("invalid sandbox name: %s", n)
+				}
+			}
 			args := []string{"rm"}
 			if force {
 				args = append(args, "--force")
@@ -178,6 +187,10 @@ func newRmCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "skip the confirmation prompt")
 	return cmd
+}
+
+func validName(n string) bool {
+	return n != "" && n == filepath.Base(n) && !strings.HasPrefix(n, ".")
 }
 
 func newRecord(name string, s sandbox.Spec) sandbox.Record {

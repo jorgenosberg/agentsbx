@@ -12,7 +12,7 @@ func TestEntries(t *testing.T) {
 	if err := saveRecord(dir, newRecord("personal-codex-my-repo-feat-x", spec)); err != nil {
 		t.Fatal(err)
 	}
-	es := entries(dir, []sbxSandbox{
+	es := entries(dir, []string{"example-corp", "personal"}, []sbxSandbox{
 		{Name: "personal-codex-my-repo-feat-x", Agent: "sbx-kit-codex", Status: "running"},
 		{Name: "example-corp-claude-some-repo", Agent: "sbx-kit-claude", Status: "stopped"},
 		{Name: "claude-scratch", Agent: "claude", Status: "stopped"},

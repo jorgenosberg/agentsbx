@@ -1,8 +1,8 @@
 # syntax=docker/sandbox-kit:3
 schemaVersion: "3"
 kind: mixin
-displayName: Personal profile
-description: Personal agent instructions and GitHub guardrails. Grants no network access on its own.
+displayName: Default profile
+description: Agent instructions and GitHub guardrails. Grants no network access on its own.
 version: "0.1.0"
 
 capabilities:
@@ -17,4 +17,4 @@ capabilities:
 
   - type: com.docker.sandbox/agent-context@1
     config:
-      contentFile: ./personal-context.md
+      contentFile: ./default-context.md

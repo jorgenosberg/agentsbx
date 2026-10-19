@@ -19,21 +19,23 @@ import (
 	"github.com/jorgenosberg/agentsbx/internal/version"
 )
 
-const usage = "usage: agentsbx [-w workspace] [-b branch] [-c | -p] <example-corp|personal> <claude|codex> <owner/repo> [-- agent args]"
+const usage = "usage: agentsbx [-w workspace] [-b branch] [-c | -p] <profile> <claude|codex> <owner/repo> [-- agent args]"
 
 // NewRoot builds the cobra command tree for the agentsbx CLI.
 func NewRoot() *cobra.Command {
 	var (
-		spec           sandbox.Spec
-		create, print_ bool
+		spec              sandbox.Spec
+		create, printName bool
 	)
 	root := &cobra.Command{
 		Use:   "agentsbx [flags] PROFILE AGENT OWNER/REPO [-- AGENT_ARGS...]",
 		Short: "Create and attach to single-repo Docker Sandboxes for coding agents",
 		Long: "Creates a sandbox named <profile>-<agent>-<repo>[-<workspace>] that clones one GitHub repo, " +
-			"or reattaches if it exists. Creating needs ~/.agentsbx/profiles/<profile>.token-cmd: one host " +
-			"command that prints a GitHub token, with {repo} replaced by the repo name.\n\n" +
-			"The kits and profile env files are built in and written to ~/.agentsbx/assets on create. " +
+			"or reattaches if it exists.\n\n" +
+			"A profile is ~/.agentsbx/profiles/<profile>.env (env vars for the sandbox, such as the git identity) " +
+			"and <profile>.token-cmd (one host command that prints a GitHub token, with {repo} replaced by the " +
+			"repo name). Optional: <profile>.mcp names the static MCP server (default none), and " +
+			"~/.agentsbx/kits/<profile>/ replaces the built-in default kit.\n\n" +
 			"Set AGENTSBX_HOME to use another directory in place of $HOME.",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) < 3 {
@@ -48,7 +50,7 @@ func NewRoot() *cobra.Command {
 			spec.Profile, spec.Agent, spec.Repo = args[0], args[1], args[2]
 			mode := modeAttach
 			switch {
-			case print_:
+			case printName:
 				mode = modeName
 			case create:
 				mode = modeCreate
@@ -61,17 +63,26 @@ func NewRoot() *cobra.Command {
 	root.Flags().StringVarP(&spec.Workspace, "workspace", "w", "", "workspace name, for more than one sandbox per repo (defaults to the branch name)")
 	root.Flags().StringVarP(&spec.Branch, "branch", "b", "", "branch to create or check out after cloning")
 	root.Flags().BoolVarP(&create, "create", "c", false, "create the sandbox but don't attach")
-	root.Flags().BoolVarP(&print_, "print", "p", false, "print the sandbox name and exit")
+	root.Flags().BoolVarP(&printName, "print", "p", false, "print the sandbox name and exit")
 	root.MarkFlagsMutuallyExclusive("create", "print")
 
 	root.AddCommand(newHardenCmd(), newLsCmd(), newRmCmd(), &cobra.Command{
 		Use:   "profiles",
 		Short: "List profiles",
 		Args:  cobra.NoArgs,
-		Run: func(*cobra.Command, []string) {
-			for _, p := range sandbox.Profiles() {
+		RunE: func(*cobra.Command, []string) error {
+			dir, err := Dir()
+			if err != nil {
+				return err
+			}
+			names, err := listProfiles(dir)
+			if err != nil {
+				return err
+			}
+			for _, p := range names {
 				fmt.Println(p)
 			}
+			return nil
 		},
 	}, &cobra.Command{
 		Use:    "mcp-none",
@@ -113,7 +124,15 @@ func run(spec sandbox.Spec, m mode, agent []string) error {
 		return nil
 	}
 
+	dir, err := Dir()
+	if err != nil {
+		return err
+	}
+
 	if exec.Command("sbx", "inspect", name).Run() == nil {
+		if r, ok := loadRecord(dir, name); ok && r.Repo != spec.Repo {
+			return fmt.Errorf("%s already exists for %s; pick another name with -w", name, r.Repo)
+		}
 		if spec.Branch != "" {
 			fmt.Fprintf(os.Stderr, "agentsbx: %s exists, ignoring -b\n", name)
 		}
@@ -123,38 +142,28 @@ func run(spec sandbox.Spec, m mode, agent []string) error {
 		return execve(runArgs(name, agent))
 	}
 
-	dir, err := Dir()
+	assets := filepath.Join(dir, "assets")
+	prof, err := loadProfile(dir, assets, spec.Profile)
 	if err != nil {
 		return err
 	}
 	// Every sandbox gets a static MCP set; without one the agent can attach any registered server.
-	server := sandbox.MCPServers[spec.Profile]
-	ok, err := mcpRegistered(server)
+	ok, err := mcpRegistered(prof.MCP)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return fmt.Errorf("register %s first: %s", server, mcpAddHint(server))
+		return fmt.Errorf("register MCP server %s first: %s", prof.MCP, mcpAddHint(prof.MCP))
 	}
+	tokenCmd := strings.ReplaceAll(prof.TokenCmd, "{repo}", spec.RepoName())
 
-	tokenFile := filepath.Join(dir, "profiles", spec.Profile+".token-cmd")
-	raw, err := os.ReadFile(tokenFile)
-	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("missing %s", tokenFile)
-	}
-	if err != nil {
-		return err
-	}
-	tokenCmd := strings.ReplaceAll(strings.TrimRight(string(raw), "\n"), "{repo}", spec.RepoName())
-
-	assets := filepath.Join(dir, "assets")
 	if err := agentsbx.Extract(assets); err != nil {
 		return err
 	}
 	if err := sbx("secret", "set", "github", "--sandbox", name, "--command", tokenCmd); err != nil {
 		return err
 	}
-	if err := sbx(createArgs(assets, name, spec)...); err != nil {
+	if err := sbx(createArgs(assets, prof, name, spec)...); err != nil {
 		_ = exec.Command("sbx", "secret", "rm", "github", "--sandbox", name, "--force").Run()
 		return err
 	}
@@ -167,14 +176,14 @@ func run(spec sandbox.Spec, m mode, agent []string) error {
 	return execve(runArgs(name, agent))
 }
 
-func createArgs(assets, name string, s sandbox.Spec) []string {
+func createArgs(assets string, p profile, name string, s sandbox.Spec) []string {
 	return []string{
 		"create", "--name", name,
-		"--kit", filepath.Join(assets, "kits", s.Profile), "--kit", filepath.Join(assets, "kits", "repo"),
+		"--kit", p.Kit, "--kit", filepath.Join(assets, "kits", "repo"),
 		"--kit-arg", "repo=" + s.Repo, "--kit-arg", "branch=" + s.Branch,
-		"--env-file", filepath.Join(assets, "profiles", s.Profile+".env"), "-e", "GH_REPO=" + s.Repo,
+		"--env-file", p.Env, "-e", "GH_REPO=" + s.Repo,
 		"--skills", "off", "--cpus", "4", "--memory", "8g",
-		"--static-mcp", sandbox.MCPServers[s.Profile], sandbox.Workloads[s.Agent],
+		"--static-mcp", p.MCP, sandbox.Workloads[s.Agent],
 	}
 }
 
@@ -194,7 +203,7 @@ func mcpAddHint(server string) string {
 		}
 		return "sbx mcp add none --command " + exe + " --args mcp-none"
 	}
-	return "sbx mcp add example-corp-mcp --url https://mcp.example.com/mcp"
+	return "sbx mcp add " + server + " --url <server url>"
 }
 
 func mcpRegistered(server string) (bool, error) {

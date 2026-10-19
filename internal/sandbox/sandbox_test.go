@@ -35,9 +35,11 @@ func TestName(t *testing.T) {
 
 func TestNameInvalid(t *testing.T) {
 	for _, s := range []Spec{
-		{Profile: "work", Agent: "claude", Repo: "o/r"},
+		{Profile: "Bad Name", Agent: "claude", Repo: "o/r"},
 		{Profile: "example-corp", Agent: "gemini", Repo: "o/r"},
 		{Profile: "example-corp", Agent: "claude", Repo: "just-a-name"},
+		{Profile: "example-corp", Agent: "claude", Repo: "o/.."},
+		{Profile: "example-corp", Agent: "claude", Repo: "../r"},
 		{Profile: "example-corp", Agent: "claude", Repo: "o/r", Branch: "-x"},
 		{Profile: "example-corp", Agent: "claude", Repo: "o/r", Workspace: "///"},
 	} {
@@ -48,12 +50,13 @@ func TestNameInvalid(t *testing.T) {
 }
 
 func TestParseName(t *testing.T) {
-	r, ok := ParseName("example-corp-claude-some-repo")
+	profiles := []string{"example-corp", "personal"}
+	r, ok := ParseName("example-corp-claude-some-repo", profiles)
 	if !ok || r.Profile != "example-corp" || r.Agent != "claude" || r.Repo != "some-repo" {
 		t.Errorf("got %+v, %v", r, ok)
 	}
 	for _, name := range []string{"claude-myproject", "example-corp-claude-", "work-codex-x"} {
-		if r, ok := ParseName(name); ok {
+		if r, ok := ParseName(name, profiles); ok {
 			t.Errorf("%s: got %+v", name, r)
 		}
 	}
