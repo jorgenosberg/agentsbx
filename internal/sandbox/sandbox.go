@@ -9,10 +9,11 @@ import (
 	"time"
 )
 
-// Workloads maps each agent to its pinned sbx kit image.
+// Workloads maps each agent to its sbx kit. The digest is what gets pulled,
+// so a re-pushed tag can't change the kit; the tag is for readers.
 var Workloads = map[string]string{
-	"claude": "docker.io/docker/sbx-kit-claude:2.1.278",
-	"codex":  "docker.io/docker/sbx-kit-codex:0.157.0",
+	"claude": "docker.io/docker/sbx-kit-claude:2.1.278@sha256:2260a38adfd98dc322a93b50dd15834a4c11a60361239fb05cdf94d54870a03f",
+	"codex":  "docker.io/docker/sbx-kit-codex:0.157.0@sha256:fd681b13edd6639ca143f71c4f9a576ca166f1e87ef3e34d33e357ecdad90edc",
 }
 
 var (

@@ -59,7 +59,7 @@ func TestCreateArgs(t *testing.T) {
 		"--kit-arg", "repo=o/r", "--kit-arg", "branch=",
 		"--env-file", "/h/profiles/personal.env", "-e", "GH_REPO=o/r",
 		"--skills", "off", "--cpus", "4", "--memory", "8g",
-		"--static-mcp", "none", "docker.io/docker/sbx-kit-codex:0.157.0",
+		"--static-mcp", "none", sandbox.Workloads["codex"],
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
