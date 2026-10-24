@@ -211,15 +211,21 @@ func mcpRegistered(server string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("sbx mcp ls: %w", err)
 	}
-	var list struct {
-		Servers []struct {
-			Name string `json:"name"`
-		} `json:"servers"`
+	type entry struct {
+		Name string `json:"name"`
 	}
-	if err := json.Unmarshal(out, &list); err != nil {
-		return false, fmt.Errorf("sbx mcp ls: %w", err)
+	// sbx 0.49 prints a bare array, older versions wrap it in {"servers": [...]}.
+	var servers []entry
+	if err := json.Unmarshal(out, &servers); err != nil {
+		var wrapped struct {
+			Servers []entry `json:"servers"`
+		}
+		if err := json.Unmarshal(out, &wrapped); err != nil {
+			return false, fmt.Errorf("sbx mcp ls: %w", err)
+		}
+		servers = wrapped.Servers
 	}
-	for _, s := range list.Servers {
+	for _, s := range servers {
 		if s.Name == server {
 			return true, nil
 		}

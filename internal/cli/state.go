@@ -80,8 +80,16 @@ func listSandboxes() ([]sbxSandbox, error) {
 		return nil, fmt.Errorf("sbx ls: %w: %s", err, bytes.TrimSpace(stderr.Bytes()))
 	}
 	// sbx may print "Starting sandboxd daemon..." before the JSON and notices after it.
-	if i := bytes.IndexByte(out, '{'); i > 0 {
+	if i := bytes.IndexAny(out, "[{"); i > 0 {
 		out = out[i:]
+	}
+	// sbx 0.49 prints a bare array, older versions wrap it in {"sandboxes": [...]}.
+	if bytes.HasPrefix(out, []byte("[")) {
+		var list []sbxSandbox
+		if err := json.NewDecoder(bytes.NewReader(out)).Decode(&list); err != nil {
+			return nil, fmt.Errorf("sbx ls: %w", err)
+		}
+		return list, nil
 	}
 	var resp struct {
 		Sandboxes []sbxSandbox `json:"sandboxes"`
