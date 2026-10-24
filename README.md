@@ -18,13 +18,24 @@ Or clone the repo and run `make install`.
 
 ## Setup
 
+The quick way is the wizard:
+
+```sh
+agentsbx init            # profile, optional harden, MCP server, first repo token
+agentsbx token personal owner/repo    # a token for another repo later
+```
+
+`init` asks for the git identity and a 1Password vault, writes the profile files, and runs each of the manual steps below if you say yes. For the first repo it takes either an existing `owner/name` or creates a new private one with a README (using your `gh` login). `agentsbx token --new` does the same for a later repo. The sandbox always clones the repo from GitHub, so no local checkout is involved. `token` opens GitHub's new token form with the owner, expiry, and permissions (contents and pull requests write, metadata read) filled in. GitHub has no API for creating tokens, so you pick "Only select repositories", choose the repo, and click Generate token. Paste the token and it is checked against the GitHub API, which refuses a token that reaches more than the one repo, then saved to 1Password as `gh-pat-<repo>`. Without 1Password, give `init` your own token command and store the token yourself.
+
+The manual steps:
+
 ```sh
 agentsbx harden
 sbx mcp add none --command "$(command -v agentsbx)" --args mcp-none
 sbx secret set openai --oauth    # only for Codex; sandboxes created after this get it
 ```
 
-`agentsbx harden` applies host-wide sbx settings: a deny-all network policy, no SSH agent forwarding, no shared skills, and only Docker's own remote kits. **It resets every existing sbx policy rule and stops running sandboxes**, so check `sbx policy ls` first if you already use sbx.
+`agentsbx harden` applies host-wide sbx settings: a deny-all network policy, no SSH agent forwarding, no shared skills, and only Docker's own remote kits. If the global network policy isn't already exactly deny-all, **it resets every existing sbx policy rule**, and the daemon restart at the end **stops running sandboxes**, so check `sbx policy ls` first if you already use sbx. On recent sbx versions the daemon asks for a policy after a reset. Pick Locked Down (deny-all), and `harden` checks the result and refuses to continue on anything else.
 
 ### Profiles
 

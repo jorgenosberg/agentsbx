@@ -66,7 +66,7 @@ func NewRoot() *cobra.Command {
 	root.Flags().BoolVarP(&printName, "print", "p", false, "print the sandbox name and exit")
 	root.MarkFlagsMutuallyExclusive("create", "print")
 
-	root.AddCommand(newHardenCmd(), newLsCmd(), newRmCmd(), &cobra.Command{
+	root.AddCommand(newInitCmd(), newTokenCmd(), newHardenCmd(), newLsCmd(), newRmCmd(), &cobra.Command{
 		Use:   "profiles",
 		Short: "List profiles",
 		Args:  cobra.NoArgs,
