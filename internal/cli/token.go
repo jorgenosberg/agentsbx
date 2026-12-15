@@ -21,13 +21,18 @@ import (
 // opReadRe matches the token command that init writes for 1Password.
 var opReadRe = regexp.MustCompile(`^op read\s+"op://([^/"]+)/([^/"]+)/password"$`)
 
+func expandTokenCommand(cmd, repo string) string {
+	owner, name, _ := strings.Cut(repo, "/")
+	return strings.NewReplacer("{owner}", owner, "{repo}", name).Replace(cmd)
+}
+
 // parseOpRead returns the vault and item title a token command reads for repo.
 func parseOpRead(tokenCmd, repo string) (vault, item string, ok bool) {
-	m := opReadRe.FindStringSubmatch(strings.TrimSpace(tokenCmd))
+	m := opReadRe.FindStringSubmatch(strings.TrimSpace(expandTokenCommand(tokenCmd, repo)))
 	if m == nil {
 		return "", "", false
 	}
-	return m[1], strings.ReplaceAll(m[2], "{repo}", repo), true
+	return m[1], m[2], true
 }
 
 // patURL opens GitHub's new fine-grained token form with owner, name and
@@ -167,7 +172,7 @@ func setupToken(p *prompter, h host, tokenCmd, repo string) error {
 	if err := spec.Validate(); err != nil {
 		return err
 	}
-	vault, item, ok := parseOpRead(tokenCmd, spec.RepoName())
+	vault, item, ok := parseOpRead(tokenCmd, repo)
 	link := patURL(repo, 90)
 	fmt.Fprintf(p.out, "\nCreate a token for %s:\n  %s\n", repo, link)
 	fmt.Fprintln(p.out, "Under Repository access, choose \"Only select repositories\" and pick just this repo, then Generate token.")

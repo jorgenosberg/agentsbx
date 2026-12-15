@@ -159,7 +159,7 @@ func TestSetupTokenGuards(t *testing.T) {
 }
 
 func TestParseOpRead(t *testing.T) {
-	v, i, ok := parseOpRead(`op read "op://My Vault/gh-pat-{repo}/password"`, "r")
+	v, i, ok := parseOpRead(`op read "op://My Vault/gh-pat-{repo}/password"`, "me/r")
 	if !ok || v != "My Vault" || i != "gh-pat-r" {
 		t.Errorf("got %q %q %v", v, i, ok)
 	}
@@ -217,6 +217,15 @@ func TestInitNewRepoDeclined(t *testing.T) {
 	}
 	if _, err := runWizard(t, newFakeHost(), t.TempDir(), "demo", "\n\nV\nn\n3\n"); err == nil {
 		t.Error("bad choice: want error")
+	}
+}
+
+func TestOwnerTokenCommand(t *testing.T) {
+	for _, owner := range []string{"one", "two"} {
+		_, item, ok := parseOpRead(`op read "op://V/gh-pat-{owner}-{repo}/password"`, owner+"/backend")
+		if !ok || item != "gh-pat-"+owner+"-backend" {
+			t.Fatalf("unexpected item %q for %s", item, owner)
+		}
 	}
 }
 
