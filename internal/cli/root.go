@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -33,8 +32,8 @@ func NewRoot() *cobra.Command {
 		Long: "Creates a sandbox named <profile>-<agent>-<repo>[-<workspace>] that clones one GitHub repo, " +
 			"or reattaches if it exists.\n\n" +
 			"A profile is ~/.agentsbx/profiles/<profile>.env (env vars for the sandbox, such as the git identity) " +
-			"and <profile>.token-cmd (one host command that prints a GitHub token, with {repo} replaced by the " +
-			"repo name). Optional: <profile>.mcp names the static MCP server (default none), and " +
+			"and <profile>.token-cmd (one host command that prints a GitHub token, with {owner} and {repo} for the " +
+			"owner and repo name). Optional: <profile>.mcp names the static MCP server (default none), and " +
 			"~/.agentsbx/kits/<profile>/ replaces the built-in default kit.\n\n" +
 			"Set AGENTSBX_HOME to use another directory in place of $HOME.",
 		Args: func(_ *cobra.Command, args []string) error {
@@ -155,7 +154,7 @@ func run(spec sandbox.Spec, m mode, agent []string) error {
 	if !ok {
 		return fmt.Errorf("register MCP server %s first: %s", prof.MCP, mcpAddHint(prof.MCP))
 	}
-	tokenCmd := strings.ReplaceAll(prof.TokenCmd, "{repo}", spec.RepoName())
+	tokenCmd := expandTokenCommand(prof.TokenCmd, spec.Repo)
 
 	if err := agentsbx.Extract(assets); err != nil {
 		return err

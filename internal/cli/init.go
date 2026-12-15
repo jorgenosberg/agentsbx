@@ -175,7 +175,7 @@ func writeProfile(p *prompter, h host, base string) (string, error) {
 	var tokenCmd string
 	switch {
 	case vault == "":
-		if tokenCmd, err = p.ask("Token command (prints a token, {repo} is the repo name)", ""); err != nil {
+		if tokenCmd, err = p.ask("Token command (prints a token, use {owner} and {repo})", ""); err != nil {
 			return "", err
 		}
 		if tokenCmd == "" {

@@ -25,7 +25,7 @@ agentsbx init            # profile, optional harden, MCP server, first repo toke
 agentsbx token personal owner/repo    # a token for another repo later
 ```
 
-`init` asks for the git identity and a 1Password vault, writes the profile files, and runs each of the manual steps below if you say yes. For the first repo it takes either an existing `owner/name` or creates a new private one with a README (using your `gh` login). `agentsbx token --new` does the same for a later repo. The sandbox always clones the repo from GitHub, so no local checkout is involved. `token` opens GitHub's new token form with the owner, expiry, and permissions (contents and pull requests write, metadata read) filled in. GitHub has no API for creating tokens, so you pick "Only select repositories", choose the repo, and click Generate token. Paste the token and it is checked against the GitHub API, which refuses a token that reaches more than the one repo, then saved to 1Password as `gh-pat-<repo>`. Without 1Password, give `init` your own token command and store the token yourself.
+`init` asks for the git identity and a 1Password vault, writes the profile files, and runs each of the manual steps below if you say yes. For the first repo it takes either an existing `owner/name` or creates a new private one with a README (using your `gh` login). `agentsbx token --new` does the same for a later repo. The sandbox always clones the repo from GitHub, so no local checkout is involved. `token` opens GitHub's new token form with the owner, expiry, and permissions (contents and pull requests write, metadata read) filled in. GitHub has no API for creating tokens, so you pick "Only select repositories", choose the repo, and click Generate token. Paste the token and it is checked against the GitHub API, and the wizard requires the authenticated repository list to contain just the requested repo, then saved to 1Password as `gh-pat-<repo>`. Without 1Password, give `init` your own token command and store the token yourself.
 
 The manual steps:
 
@@ -37,6 +37,8 @@ sbx secret set openai --oauth    # only for Codex; sandboxes created after this 
 
 `agentsbx harden` applies host-wide sbx settings: a deny-all network policy, no SSH agent forwarding, no shared skills, and only Docker's own remote kits. If the global network policy isn't already exactly deny-all, **it resets every existing sbx policy rule**, and the daemon restart at the end **stops running sandboxes**, so check `sbx policy ls` first if you already use sbx. On recent sbx versions the daemon asks for a policy after a reset. Pick Locked Down (deny-all), and `harden` checks the result and refuses to continue on anything else.
 
+For repos with the same name under different owners, use separate profiles or include both placeholders in your token command (for example, `op read "op://Vault/gh-pat-{owner}-{repo}/password"`). Use `-w` to give the second sandbox a distinct name. Existing commands using only `{repo}` keep their current item names.
+
 ### Profiles
 
 A profile sets the git identity, how to get the GitHub token, and optionally its own kit and MCP server. Profiles live in `~/.agentsbx` (or `$AGENTSBX_HOME/.agentsbx`):
@@ -44,7 +46,7 @@ A profile sets the git identity, how to get the GitHub token, and optionally its
 | File | Required | Contents |
 | --- | --- | --- |
 | `profiles/<name>.env` | yes | Env vars for the sandbox, such as `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL` |
-| `profiles/<name>.token-cmd` | yes | One host command that prints a GitHub token. `{repo}` is replaced with the repo name. |
+| `profiles/<name>.token-cmd` | yes | One host command that prints a GitHub token. Use `{owner}` and `{repo}` for the owner and short name. Never put a literal token in the command. |
 | `profiles/<name>.mcp` | no | The one MCP server the sandbox may use, registered with `sbx mcp add`. Defaults to `none`. |
 | `kits/<name>/` | no | An sbx v3 mixin kit with agent instructions and network rules. Defaults to the built-in [`kits/default`](kits/default). |
 
