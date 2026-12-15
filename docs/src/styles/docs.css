@@ -1,0 +1,44 @@
+@import './family.css';
+
+:root[data-theme] {
+  --sl-font: var(--family-sans);
+  --sl-font-mono: var(--family-mono);
+  --sl-line-height: 1.6;
+  --sl-color-bg: var(--family-bg);
+  --sl-color-bg-nav: var(--family-bg);
+  --sl-color-bg-sidebar: var(--family-bg);
+  --sl-color-text: var(--family-ink);
+  --sl-color-white: var(--family-ink);
+  --sl-color-hairline-shade: var(--family-border);
+  --sl-color-accent: var(--family-accent);
+  --sl-color-text-accent: var(--family-accent);
+  --sl-color-accent-high: var(--family-accent);
+  --sl-color-text-invert: var(--family-bg);
+  --sl-nav-height: 60px;
+  --sl-nav-pad-y: 0px;
+}
+:root[data-has-sidebar] { --sl-content-width: var(--family-measure); }
+:focus-visible { outline: 2px solid var(--family-accent); outline-offset: 2px; }
+@media (max-width: 40rem) {
+  :root[data-theme] { --sl-nav-height: 96px; }
+  :root[data-has-sidebar] header.header { padding-inline-end: var(--sl-nav-pad-x); }
+  starlight-menu-button button { top: calc(72px - var(--sl-menu-button-size) / 2); }
+}
+/* Hide the fake terminal titlebar (three dots) on untitled code blocks so
+   they read as plain rounded boxes, like the landing page install blocks. */
+.expressive-code .frame.is-terminal:not(:has(.title:not(:empty))) .header {
+  display: none;
+}
+.expressive-code .frame.is-terminal:not(:has(.title:not(:empty))) pre {
+  border-radius: 8px;
+}
+
+/* Flat prev/next pagination cards, like the landing page feature cards. */
+.pagination-links a {
+  box-shadow: none;
+}
+
+/* Underline content links to stand out. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration: underline;
+}
