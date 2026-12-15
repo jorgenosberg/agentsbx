@@ -28,6 +28,5 @@ The dependency lock, collection, code theme and article styles come from that si
 Keep the supplied family.css local. The landing page uses the same Starlight
 header as articles so both share search and theme state.
 
-- Replace the text fallback in ProductNav.astro and the letter favicon when the approved flat marks arrive.
-- When Agentctl publishes, switch its ProductNav.astro destination to https://jorgenosberg.github.io/agentctl/ and update the session guide links.
+- Replace the text fallback in ProductNav.astro when the approved flat marks arrive.
 - Recheck all three sites from home and a nested article, including mobile dark mode.
