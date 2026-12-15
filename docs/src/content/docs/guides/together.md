@@ -11,4 +11,4 @@ title: Using the tools together
 
 ## Manage sessions
 
-Use [Agentctl](https://github.com/jorgenosberg/agentctl#use) for a desktop or CLI view of sessions. Its current setup requires Apple Silicon macOS, `sbx`, Agentsbx and Agentcfg on your login shell path, and an Agentsbx profile. Check [its requirements](https://github.com/jorgenosberg/agentctl#requirements) before installing. You can always reconnect directly with [Agentsbx](../workspaces/).
+Use [Agentctl](https://jorgenosberg.github.io/agentctl/getting-started/quick-start/) for a desktop or CLI view of sessions. Its current setup requires Apple Silicon macOS, `sbx`, Agentsbx and Agentcfg on your login shell path, and an Agentsbx profile. Check [its requirements](https://jorgenosberg.github.io/agentctl/getting-started/installation/) before installing. You can always reconnect directly with [Agentsbx](../workspaces/).

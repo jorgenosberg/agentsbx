@@ -1,6 +1,9 @@
 ---
 title: Agentsbx
 template: splash
+head:
+  - tag: title
+    content: agentsbx
 hero:
   title: Agentsbx
 ---
