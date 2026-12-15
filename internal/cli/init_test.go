@@ -134,7 +134,7 @@ func TestSetupTokenNonOpCommand(t *testing.T) {
 	if err := setupToken(newPrompter(strings.NewReader(""), &out), f.host, "echo hi", "me/repo"); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.created) != 0 || !strings.Contains(out.String(), "echo hi") {
+	if len(f.created) != 0 || strings.Contains(out.String(), "echo hi") || !strings.Contains(out.String(), "store the token") {
 		t.Errorf("created=%v out=%q", f.created, out.String())
 	}
 }
@@ -217,5 +217,22 @@ func TestInitNewRepoDeclined(t *testing.T) {
 	}
 	if _, err := runWizard(t, newFakeHost(), t.TempDir(), "demo", "\n\nV\nn\n3\n"); err == nil {
 		t.Error("bad choice: want error")
+	}
+}
+
+func TestCheckRepositories(t *testing.T) {
+	for _, list := range []string{"", "[]", `[{"full_name":"other/repo"}]`, `[{"full_name":"me/repo"},{"full_name":"me/second"}]`, `[{"full_name":"ME/repo"}]`} {
+		_, err := checkRepositories("me/repo", func(path string, v any) error {
+			if path == "/repos/me/repo" {
+				return json.Unmarshal([]byte(`{"full_name":"me/repo"}`), v)
+			}
+			if list == "" {
+				return errors.New("unavailable")
+			}
+			return json.Unmarshal([]byte(list), v)
+		})
+		if (err == nil) != (list == `[{"full_name":"ME/repo"}]`) {
+			t.Errorf("list %q: %v", list, err)
+		}
 	}
 }

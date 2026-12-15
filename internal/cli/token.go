@@ -116,7 +116,7 @@ func defaultHost() host {
 	}
 }
 
-// checkToken confirms the token reaches repo and warns when it reaches more.
+// checkToken confirms the token reaches repo and checks the authenticated repository list.
 func checkToken(repo, token string) (string, error) {
 	get := func(path string, v any) error {
 		req, err := http.NewRequest(http.MethodGet, "https://api.github.com"+path, nil)
@@ -135,6 +135,10 @@ func checkToken(repo, token string) (string, error) {
 		}
 		return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(v)
 	}
+	return checkRepositories(repo, get)
+}
+
+func checkRepositories(repo string, get func(string, any) error) (string, error) {
 	var r struct {
 		FullName string `json:"full_name"`
 	}
@@ -145,12 +149,15 @@ func checkToken(repo, token string) (string, error) {
 		FullName string `json:"full_name"`
 	}
 	if err := get("/user/repos?per_page=100", &repos); err != nil {
-		return fmt.Sprintf("token reads %s (couldn't list what else it reaches: %v)", r.FullName, err), nil
+		return "", fmt.Errorf("cannot check repository access: %w", err)
 	}
 	if len(repos) > 1 {
 		return "", fmt.Errorf("token reaches %d repositories, not just %s; recreate it with \"Only select repositories\"", len(repos), repo)
 	}
-	return "token reads " + r.FullName + " and nothing else", nil
+	if len(repos) != 1 || !strings.EqualFold(repos[0].FullName, repo) || !strings.EqualFold(r.FullName, repo) {
+		return "", fmt.Errorf("expected GitHub to list only %s for this token", repo)
+	}
+	return "GitHub listed only " + r.FullName, nil
 }
 
 // setupToken walks through creating a fine-grained PAT for repo and storing
@@ -166,7 +173,7 @@ func setupToken(p *prompter, h host, tokenCmd, repo string) error {
 	fmt.Fprintln(p.out, "Under Repository access, choose \"Only select repositories\" and pick just this repo, then Generate token.")
 	h.open(link)
 	if !ok {
-		fmt.Fprintf(p.out, "The token command isn't an `op read` line, so store the token where it reads from: %s\n", tokenCmd)
+		fmt.Fprintf(p.out, "The token command isn't an `op read` line, so store the token where your profile command reads it.\n")
 		return nil
 	}
 	if h.opItemExists(vault, item) {
