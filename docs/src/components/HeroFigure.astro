@@ -1,0 +1,18 @@
+<figure aria-label="The host runs the demo profile’s token command. The sandbox clones one repository through the proxy.">
+  <div><strong>Host</strong><code>demo</code>Profile runs the token command here</div>
+  <span aria-hidden="true">↓</span>
+  <div><strong>Docker Sandbox</strong><code>octocat/hello-world</code>Isolated clone on <code>docs/example</code></div>
+</figure>
+<style>
+  figure { margin: 0; font-size: 14px; color: var(--family-muted); }
+  figure div {
+    padding: 16px 20px;
+    border: 1px solid var(--family-border);
+    background: var(--family-panel);
+    border-radius: var(--family-radius);
+  }
+  strong { display: block; }
+  code { color: var(--family-ink); }
+  strong + code { display: block; font-size: 18px; margin-block: 4px; }
+  span { display: block; color: var(--family-accent); font-size: 24px; margin-left: 24px; }
+</style>

@@ -1,5 +1,6 @@
 ---
 title: Agentsbx
+description: Run a coding agent in a Docker Sandbox with its own repository clone.
 template: splash
 head:
   - tag: title

@@ -23,10 +23,8 @@ and deploys the site to https://jorgenosberg.github.io/agentsbx/.
 
 ## Family handoff
 
-The baseline is [Agentcfg at 621575f](https://github.com/jorgenosberg/agentcfg/tree/621575f80ac7afdd9ab7c4a85102ae5b7f14f8a4/docs).
-The dependency lock, collection, code theme and article styles come from that site.
-Keep the supplied family.css local. The landing page uses the same Starlight
-header as articles so both share search and theme state.
+The header, navigation, hero, footer and styles are [shared files listed in the Agentcfg docs README](https://github.com/jorgenosberg/agentcfg/blob/main/docs/README.md#shared-with-agentsbx-and-agentctl).
+Change them there first, then copy them here. They must stay identical.
 
 - Replace the text fallback in ProductNav.astro when the approved flat marks arrive.
 - Recheck all three sites from home and a nested article, including mobile dark mode.

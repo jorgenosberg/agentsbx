@@ -37,12 +37,10 @@ export default defineConfig({
           },
         },
       },
-      editLink: {
-        baseUrl: 'https://github.com/jorgenosberg/agentsbx/edit/main/docs/',
-      },
       components: {
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
+        Footer: './src/components/Footer.astro',
       },
       head: [
         { tag: 'script', content: "document.documentElement.dataset.product = 'agentsbx'" },
