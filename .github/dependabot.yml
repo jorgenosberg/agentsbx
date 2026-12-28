@@ -8,6 +8,17 @@ updates:
       go:
         patterns: ["*"]
 
+  - package-ecosystem: npm
+    directory: /docs
+    cooldown:
+      default-days: 3
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
