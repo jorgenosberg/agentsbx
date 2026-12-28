@@ -9,11 +9,11 @@
     "check": "astro check"
   },
   "dependencies": {
-    "astro": "^7.5.2",
-    "@astrojs/starlight": "^0.43.3"
+    "astro": "^7.5.3",
+    "@astrojs/starlight": "^0.43.4"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.9",
+    "@astrojs/check": "^0.9.12",
     "typescript": "^6.0.3"
   },
   "overrides": {
